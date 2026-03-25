@@ -1,0 +1,62 @@
+<tool id="rdp_train" name="RDP Classifier Train" version="@TOOL_VERSION@+galaxy@VERSION_SUFFIX@" profile="@PROFILE@">
+    <description>- build custom training set for RDP Classifier</description>
+    <macros>
+        <import>macros.xml</import>
+    </macros>
+    <expand macro="requirements" />
+    <command detect_errors="exit_code"><![CDATA[
+python '$__tool_directory__/rdp_train.py'
+    --fasta '$input_fasta'
+    --taxonomy '$input_taxonomy'
+    --output '$trained_model'
+    ]]></command>
+    <inputs>
+        <param name="input_fasta" type="data" format="fasta" label="RDP-formatted training FASTA"
+               help="From RDP Database Formatter: RDP Ready Fasta" />
+        <param name="input_taxonomy" type="data" format="txt" label="RDP taxonomy tree file"
+               help="From RDP Database Formatter: RDP Taxonomy Tree" />
+    </inputs>
+    <outputs>
+        <data name="trained_model" format="tar.gz" label="${tool.name} on ${on_string}: trained model (tar.gz)" />
+    </outputs>
+    <tests>
+        <test expect_num_outputs="1">
+            <param name="input_fasta" value="test_rdp_ready.fasta" ftype="fasta" />
+            <param name="input_taxonomy" value="test_rdp_taxonomy.txt" ftype="txt" />
+            <output name="trained_model" ftype="tar.gz">
+                <assert_contents>
+                    <has_size min="100" />
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+Trains the RDP Classifier with a custom reference database (SILVA, GreenGenes, etc.).
+Takes output from **RDP Database Formatter** and produces a trained model archive (tar.gz).
+The model can be reused for multiple classification runs with the **RDP Classifier** tool.
+
+-----
+
+**Inputs**
+
+- **RDP-formatted training FASTA** — from RDP Database Formatter
+- **RDP taxonomy tree file** — from RDP Database Formatter
+
+-----
+
+**Output**
+
+- **Trained model (tar.gz)** — pass directly to RDP Classifier as custom training data
+
+-----
+
+**Notes**
+
+- Automatically deduplicates taxon names that appear at multiple positions in the tree
+- Pads taxonomy tree to uniform depth (root → domain → phylum → class → order → family → genus)
+- Compatible with SILVA 138+ and GreenGenes databases
+    ]]></help>
+    <expand macro="citations" />
+</tool>

@@ -1,0 +1,21 @@
+name: rdp_classifier
+owner: weiwei12456
+description: RDP Classifier tools for taxonomic classification of 16S/18S/ITS rRNA sequences
+long_description: |
+  A suite of three Galaxy tools for taxonomic classification using the RDP
+  (Ribosomal Database Project) Classifier v2.14.
+
+  Tools included:
+  1. RDP Database Formatter  - convert SILVA or GreenGenes databases for RDP training
+  2. RDP Classifier Train     - build a custom training model from a reference database
+  3. RDP Classifier           - classify 16S/18S/ITS sequences with built-in or custom model
+
+  Supports SILVA 138+, GreenGenes, and custom reference databases.
+  Outputs are compatible with QIIME2, FAPROTAX, BugBase, PICRUSt2, and Tax4Fun2.
+
+remote_repository_url: https://github.com/weiwei12456/galaxy-rdp-classifier
+homepage_url: https://github.com/rdpstaff/classifier
+categories:
+  - Metagenomics
+  - Sequence Analysis
+type: unrestricted

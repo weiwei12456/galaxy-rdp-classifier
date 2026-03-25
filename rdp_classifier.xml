@@ -1,0 +1,172 @@
+<tool id="rdp_classifier" name="RDP Classifier" version="@TOOL_VERSION@+galaxy@VERSION_SUFFIX@" profile="@PROFILE@">
+    <description>- classify bacterial and archaeal 16S rRNA sequences</description>
+    <macros>
+        <import>macros.xml</import>
+    </macros>
+    <expand macro="bio_tools" />
+    <expand macro="requirements" />
+    <command detect_errors="exit_code"><![CDATA[
+python '$__tool_directory__/rdp_classifier.py'
+    --input '$input'
+    --output '$output'
+    --gene '$gene'
+    --confidence '$confidence'
+    #if str($format) != "":
+        --format '$format'
+    #end if
+    #if str($custom_db.use_custom) == "yes":
+        --custom_training '$custom_db.training_data'
+    #end if
+    --hierarchical_output '$hierarchical_output'
+    --taxonomy_qiime '$taxonomy_qiime'
+    --taxonomy_wide '$taxonomy_wide'
+    #if str($abundance.provide_abundance) == "yes":
+        --abundance_table '$abundance.abundance_table'
+        --merged_classic '$merged_classic'
+        --merged_biom '$merged_biom'
+    #end if
+    ]]></command>
+    <inputs>
+        <param name="input" type="data" format="fasta" label="Input FASTA file"
+               help="FASTA file containing 16S/18S/28S/ITS rRNA gene sequences to classify" />
+        <param name="gene" type="select" label="Gene target"
+               help="Select the gene region for classification">
+            <option value="16srrna" selected="true">16S rRNA (Bacteria and Archaea)</option>
+            <option value="fungallsu">Fungal 28S LSU rRNA</option>
+            <option value="fungalits_warcup">Fungal ITS (Warcup training set)</option>
+            <option value="fungalits_unite">Fungal ITS (UNITE training set)</option>
+        </param>
+        <param name="confidence" type="float" value="0.8" min="0.0" max="1.0"
+               label="Confidence cutoff"
+               help="Minimum confidence threshold for assignment (default: 0.8)" />
+        <param name="format" type="select" label="Output format">
+            <option value="tab" selected="true">Tab-delimited (fixrank)</option>
+            <option value="xml">XML (allrank)</option>
+            <option value="biom">BIOM</option>
+        </param>
+        <conditional name="custom_db">
+            <param name="use_custom" type="select" label="Use custom training data?"
+                   help="Use a trained model from the RDP Classifier Train tool">
+                <option value="no" selected="true">No, use built-in training set</option>
+                <option value="yes">Yes, use custom trained model</option>
+            </param>
+            <when value="no" />
+            <when value="yes">
+                <param name="training_data" type="data" format="data"
+                       label="Trained model (from RDP Classifier Train)"
+                       help="tar.gz archive from 'RDP Classifier Train' tool containing the trained model files" />
+            </when>
+        </conditional>
+        <conditional name="abundance">
+            <param name="provide_abundance" type="select"
+                   label="Merge with abundance table?"
+                   help="Provide an OTU/ASV abundance table to generate merged outputs for downstream tools">
+                <option value="no" selected="true">No</option>
+                <option value="yes">Yes, provide abundance table</option>
+            </param>
+            <when value="no" />
+            <when value="yes">
+                <param name="abundance_table" type="data" format="tabular"
+                       label="Abundance table (OTU/ASV table)"
+                       help="Tab-delimited table with feature IDs as rows and sample IDs as columns" />
+            </when>
+        </conditional>
+    </inputs>
+    <outputs>
+        <data name="output" format="tabular" label="${tool.name} on ${on_string}: classification">
+            <change_format>
+                <when input="format" value="xml" format="xml" />
+                <when input="format" value="biom" format="biom1" />
+            </change_format>
+        </data>
+        <data name="hierarchical_output" format="tabular"
+              label="${tool.name} on ${on_string}: hierarchical counts" />
+        <data name="taxonomy_qiime" format="tabular"
+              label="${tool.name} on ${on_string}: QIIME-style taxonomy">
+            <filter>format == "tab"</filter>
+        </data>
+        <data name="taxonomy_wide" format="tabular"
+              label="${tool.name} on ${on_string}: wide taxonomy table">
+            <filter>format == "tab"</filter>
+        </data>
+        <data name="merged_classic" format="tabular"
+              label="${tool.name} on ${on_string}: classic OTU table with taxonomy">
+            <filter>format == "tab" and abundance["provide_abundance"] == "yes"</filter>
+        </data>
+        <data name="merged_biom" format="biom1"
+              label="${tool.name} on ${on_string}: BIOM with taxonomy">
+            <filter>format == "tab" and abundance["provide_abundance"] == "yes"</filter>
+        </data>
+    </outputs>
+    <tests>
+        <test expect_num_outputs="4">
+            <param name="input" value="test_input.fasta" />
+            <param name="gene" value="16srrna" />
+            <param name="confidence" value="0.8" />
+            <param name="format" value="tab" />
+            <output name="output" file="test_output.tabular" ftype="tabular" />
+        </test>
+    </tests>
+    <help><![CDATA[
+**What it does**
+
+The RDP Classifier is a naive Bayesian classifier that rapidly classifies
+bacterial and archaeal 16S rRNA sequences, fungal 28S LSU and ITS sequences
+into taxonomic ranks.
+
+-----
+
+**Workflow with custom database (e.g., SILVA)**
+
+::
+
+    Step 1: Upload SILVA database FASTA
+    Step 2: RDP Database Formatter  -->  RDP Ready Fasta + Taxonomy Tree
+    Step 3: RDP Classifier Train    -->  Trained Model (tar.gz)
+    Step 4: RDP Classifier (this tool, select custom trained model)
+
+-----
+
+**Inputs**
+
+- **FASTA file**: Sequences to classify
+- **Gene target**: 16S rRNA, Fungal 28S LSU, or Fungal ITS
+- **Confidence cutoff**: Minimum bootstrap confidence (0.0-1.0, default 0.8)
+- **Custom trained model** (optional): tar.gz from RDP Classifier Train tool
+- **Abundance table** (optional): OTU/ASV table for merged outputs
+
+-----
+
+**Outputs**
+
+1. **Classification**: Taxonomic assignments with confidence values
+2. **Hierarchical counts**: Summary counts at each taxonomic rank
+3. **QIIME-style taxonomy**: ``Feature ID | Taxon | Confidence`` (tab format only)
+4. **Wide taxonomy table**: Separate columns per rank (tab format only)
+5. **Classic OTU table**: Abundance + taxonomy merged (when abundance table provided)
+6. **BIOM with taxonomy**: BIOM 1.0 JSON with metadata (when abundance table provided)
+
+-----
+
+**Downstream compatibility**
+
++------------+---------------------------+
+| Tool       | Required output           |
++============+===========================+
+| FAPROTAX   | Classic OTU table         |
++------------+---------------------------+
+| BugBase    | BIOM with taxonomy        |
++------------+---------------------------+
+| PICRUSt2   | BIOM with taxonomy        |
++------------+---------------------------+
+| Tax4Fun2   | Classic OTU table (SILVA) |
++------------+---------------------------+
+
+-----
+
+**References**
+
+Wang et al. (2007) *Appl Environ Microbiol* 73(16):5261-5267. doi:10.1128/AEM.00062-07
+    ]]></help>
+    <expand macro="citations" />
+</tool>
